@@ -6,14 +6,7 @@
 #include <cmath>
 #include <cstdint>
 
-// Quest publishes active=1. This marker selects only the Android XR input sidecars.
-inline constexpr uint32_t DROIDDECK_ANDROID_XR_ACTIVE = 3u;
-
 namespace droiddeck::xr {
-
-inline bool isAndroidXr(const DroidDeckXrTracking &tracking) {
-    return tracking.active == DROIDDECK_ANDROID_XR_ACTIVE;
-}
 
 inline bool inputHeaderValid(const DroidDeckXrInputV2 &packet) {
     return packet.magic == DROIDDECK_XR_INPUT_V2_MAGIC && packet.version == 2 && packet.header_bytes == 64

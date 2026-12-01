@@ -73,7 +73,7 @@ static void tracking_and_gpu(int control) {
         const int64_t guest_now = droiddeck_clock_domain_adjust_ns(host_now);
         assert(guest_now == host_now - shift);
         DroidDeckXrTracking packet{};
-        packet.active = 1;
+        packet.active = DROIDDECK_ANDROID_XR_ACTIVE;
         packet.sampled_ns = guest_now;
         packet.predicted_ns = droiddeck_clock_domain_adjust_ns(host_now + 20000000LL);
         packet.period_ns = 13888889;
@@ -87,6 +87,12 @@ static void tracking_and_gpu(int control) {
         packet.sampled_ns = guest_now - 1000000000LL;
         assert(!XrTrackingFile::Fresh(packet));
         packet.sampled_ns = guest_now + 1000000000LL;
+        assert(!XrTrackingFile::Fresh(packet));
+
+        packet.active = 1;
+        packet.sampled_ns = XrTrackingFile::Now();
+        assert(XrTrackingFile::Fresh(packet));
+        packet.sampled_ns = guest_now;
         assert(!XrTrackingFile::Fresh(packet));
 
         XrGpuFrame gpu;

@@ -44,6 +44,14 @@ struct DroidDeckXrTracking {
 
 static_assert(sizeof(DroidDeckXrTracking) == 296, "XR tracking IPC layout");
 
+inline constexpr uint32_t DROIDDECK_ANDROID_XR_ACTIVE = 3u;
+
+namespace droiddeck::xr {
+inline bool isAndroidXr(const DroidDeckXrTracking &tracking) {
+    return tracking.active == DROIDDECK_ANDROID_XR_ACTIVE;
+}
+}
+
 #define DROIDDECK_XR_HAPTIC_MAGIC 0x48584444u
 #define DROIDDECK_XR_HAPTIC_FILE "droiddeck-xr-haptics"
 
