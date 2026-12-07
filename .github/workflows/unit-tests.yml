@@ -91,22 +91,21 @@ jobs:
         run: |
           echo "version=$(grep -o "org.robolectric:robolectric:[0-9.]*" app/build.gradle | cut -d: -f3)" >> "$GITHUB_OUTPUT"
       # Robolectric downloads these from Maven Central on first use without retrying, and 429s fail whole test classes.
-      # The cache path sits beside the workspace because runner homes are at different depths from it, and
-      # actions/cache stores paths relative to the workspace. It is passed as an absolute path: the save action rejects
-      # "..". Runners that keep their own ~/.m2 skip the cache.
-      - name: Place Robolectric's Android jars beside the workspace
+      # Workspace-relative paths keep cache versions portable across runner homes.
+      # Runners that keep their own ~/.m2 skip the cache.
+      - name: Place Robolectric's Android jars in the workspace cache
         id: robolectric-jars
         run: |
           set -euo pipefail
-          jars="$GITHUB_WORKSPACE/../robolectric-jars"
+          cache_path=build/robolectric-jars
+          jars="$GITHUB_WORKSPACE/$cache_path"
           m2="$HOME/.m2/repository/org/robolectric/android-all-instrumented"
           if [ -d "$m2" ] && [ ! -L "$m2" ]; then
             echo "cache=false" >> "$GITHUB_OUTPUT"
           else
             mkdir -p "$jars" "$(dirname "$m2")"
-            jars=$(cd "$jars" && pwd)
             ln -sfn "$jars" "$m2"
-            echo "path=$jars" >> "$GITHUB_OUTPUT"
+            echo "path=$cache_path" >> "$GITHUB_OUTPUT"
             echo "cache=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Restore Robolectric's Android jars
@@ -115,11 +114,11 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ steps.robolectric-jars.outputs.path }}
-          key: robolectric-android-all-v3-${{ steps.robolectric.outputs.version }}-${{ github.run_id }}
+          key: robolectric-android-all-v3-${{ steps.robolectric.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: robolectric-android-all-v3-${{ steps.robolectric.outputs.version }}-
       - name: Count the restored Robolectric jars
         if: steps.robolectric-jars.outputs.cache == 'true'
-        run: echo "ROBOLECTRIC_JARS_BEFORE=$(find "$GITHUB_WORKSPACE/../robolectric-jars" -name '*.jar' | wc -l)" >> "$GITHUB_ENV"
+        run: echo "ROBOLECTRIC_JARS_BEFORE=$(find "$GITHUB_WORKSPACE/build/robolectric-jars" -name '*.jar' | wc -l)" >> "$GITHUB_ENV"
       - name: Unit tests
         id: unit-tests
         env:
@@ -150,7 +149,7 @@ jobs:
               echo "::notice::Maven Central rate limited Robolectric. Retrying unit tests with the Google Cloud mirror." | tee -a "$log"
               continue
             fi
-            if ! grep -Eq '^[[:space:]]*(Caused by: org\.gradle\.internal\.resource\.transport\.http\.HttpErrorStatusCodeException: Could not GET .*https://(repo\.maven\.apache\.org|repo1\.maven\.org)/.*Received status code 429 from server|Caused by: java\.io\.IOException: Server returned HTTP response code: 429 for URL: https://(repo\.maven\.apache\.org|repo1\.maven\.org)/)' "$attempt_log"; then
+            if ! grep -Eq '^[[:space:]]*(Caused by: org\.gradle\.internal\.resource\.transport\.http\.HttpErrorStatusCodeException: Could not GET .*https://(repo\.maven\.apache\.org|repo1\.maven\.org|maven-central\.storage-download\.googleapis\.com)/.*Received status code 429 from server|Caused by: java\.io\.IOException: Server returned HTTP response code: 429 for URL: https://(repo\.maven\.apache\.org|repo1\.maven\.org|maven-central\.storage-download\.googleapis\.com)/)' "$attempt_log"; then
               exit "$status"
             fi
             echo "::warning::Maven Central answered 429; running the unit tests again in ${wait}s" | tee -a "$log"
@@ -165,7 +164,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import glob, os, zipfile
-          root = os.path.join(os.environ['GITHUB_WORKSPACE'], '..', 'robolectric-jars')
+          root = os.path.join(os.environ['GITHUB_WORKSPACE'], 'build', 'robolectric-jars')
           for f in glob.glob(os.path.join(root, '**', '*'), recursive=True):
               if not os.path.isfile(f):
                   continue
@@ -176,7 +175,7 @@ jobs:
               if not ok:
                   os.remove(f)
           PY
-          after=$(find "$GITHUB_WORKSPACE/../robolectric-jars" -name '*.jar' | wc -l)
+          after=$(find "$GITHUB_WORKSPACE/build/robolectric-jars" -name '*.jar' | wc -l)
           [ "$after" -gt "${ROBOLECTRIC_JARS_BEFORE:-0}" ] && echo "save=true" >> "$GITHUB_OUTPUT" || true
       # A pull request's cache is visible only to that pull request, and each copy is hundreds of megabytes against the
       # repository's 10 GB cache limit. Only main saves, so every pull request restores main's set.
@@ -185,7 +184,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ steps.robolectric-jars.outputs.path }}
-          key: robolectric-android-all-v3-${{ steps.robolectric.outputs.version }}-${{ github.run_id }}
+          key: robolectric-android-all-v3-${{ steps.robolectric.outputs.version }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload unit test diagnostics
         id: unit-test-diagnostics

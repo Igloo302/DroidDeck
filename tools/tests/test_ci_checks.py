@@ -24,14 +24,16 @@ class CiChecksTest(unittest.TestCase):
         gradle = (ROOT / 'app/build.gradle').read_text()
         self.assertIn("gitValue(['show', '-s', '--format=%ct', '--end-of-options', sourceCommit])", gradle)
 
-    def test_robolectric_cache_saves_and_restores_the_same_absolute_path(self):
+    def test_robolectric_cache_saves_and_restores_the_same_path_and_attempt_key(self):
         steps = yaml.safe_load((ROOT / '.github/workflows/unit-tests.yml').read_text())['jobs']['unit-tests']['steps']
         caches = [step['with'] for step in steps if step.get('uses', '').startswith('actions/cache')]
         for cache in caches:
             for path in cache['path'].split('\n'):
                 self.assertNotIn('..', path.split('/'))
-        robolectric = [cache['path'] for cache in caches if cache['key'].startswith('robolectric-')]
-        self.assertEqual(robolectric, ['${{ steps.robolectric-jars.outputs.path }}'] * 2)
+        robolectric = [cache for cache in caches if cache['key'].startswith('robolectric-')]
+        self.assertEqual([cache['path'] for cache in robolectric], ['${{ steps.robolectric-jars.outputs.path }}'] * 2)
+        self.assertEqual(robolectric[0]['key'], robolectric[1]['key'])
+        self.assertIn('${{ github.run_attempt }}', robolectric[0]['key'])
 
     def test_only_main_saves_the_robolectric_cache(self):
         steps = yaml.safe_load((ROOT / '.github/workflows/unit-tests.yml').read_text())['jobs']['unit-tests']['steps']
@@ -48,6 +50,7 @@ class CiChecksTest(unittest.TestCase):
         for log, expected in (
             ("Caused by: org.gradle.internal.resource.transport.http.HttpErrorStatusCodeException: Could not GET 'https://repo.maven.apache.org/maven2/a.jar'. Received status code 429 from server: Too Many Requests", 0),
             ("Caused by: java.io.IOException: Server returned HTTP response code: 429 for URL: https://repo.maven.apache.org/maven2/a.jar", 0),
+            ("Caused by: java.io.IOException: Server returned HTTP response code: 429 for URL: https://maven-central.storage-download.googleapis.com/maven2/a.jar", 0),
             ("Caused by: org.gradle.internal.resource.transport.http.HttpErrorStatusCodeException: Could not GET 'https://repo1.maven.org/maven2/a.jar'. Received status code 429 from server: Too Many Requests", 0),
             ("Caused by: java.io.IOException: Server returned HTTP response code: 429 for URL: https://repo1.maven.org/maven2/a.pom.sha512", 0),
             ("Caused by: java.io.IOException: Server returned HTTP response code: 429 for URL: https://example.org/a.jar", 1),
