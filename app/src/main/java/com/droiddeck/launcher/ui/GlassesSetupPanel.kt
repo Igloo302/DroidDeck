@@ -22,12 +22,20 @@ internal fun GlassesSetupPanel() {
     val (glasses, settings) = rememberGlasses()
     val host = rememberMenuHost()
     val tabs = glassesTabs(glasses)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val showShortcut = rememberShowGlassesShortcut()
     var selectedTab by rememberSaveable { mutableStateOf(tabs.first().first) }
     val tab = selectedTab.takeIf { selected -> tabs.any { it.first == selected } } ?: tabs.first().first
     LaunchedEffect(tab, glasses.present, glasses.canControl, glasses.model) { host.open = null }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Note(stringResource(if (XrPlatform.isAuraPuck()) R.string.aura_settings_scope else R.string.setup_glasses_scope))
+        SettingsGroup(stringResource(R.string.glasses_shortcut_group), key = "glasses-shortcut") {
+            ToggleRow(host, "glasses-shortcut", stringResource(R.string.glasses_show_shortcut),
+                stringResource(R.string.glasses_show_shortcut_hint), showShortcut) {
+                com.droiddeck.launcher.session.SessionPrefs.setShowGlassesShortcut(context, it)
+            }
+        }
         if (!XrPlatform.isAuraPuck() && !glasses.present && !glasses.hasDisplay && !glasses.canControl) {
             Note(stringResource(R.string.setup_glasses_connect))
         } else {

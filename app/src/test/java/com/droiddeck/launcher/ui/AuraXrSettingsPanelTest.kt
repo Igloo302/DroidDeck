@@ -98,12 +98,13 @@ class AuraXrSettingsPanelTest {
         compose.setContent {
             DroidDeckTheme {
                 view = LocalView.current
-                SessionDrawer(true, SessionDrawerPage.GLASSES, false, {}, actions())
+                SessionDrawer(true, SessionDrawerPage.VR, false, {}, actions())
             }
         }
-        compose.onNodeWithTag("glasses-tab-aura").assertExists()
+        compose.onNodeWithContentDescription(text(R.string.cardboard_steamvr)).performScrollTo().performClick()
         zoom().performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(150f) }
         assertEquals(150, AuraXrSettings.read(context).viewZoomPercent)
+        compose.onNodeWithContentDescription(text(R.string.aura_joycon_group)).performScrollTo().performClick()
         toggle("aura-joycon-6dof").assertExists().performScrollTo().performClick()
         assertTrue(AuraXrSettings.read(context).joyCon6Dof)
         toggle("aura-camera-calibration").assertIsEnabled()
@@ -156,7 +157,7 @@ class AuraXrSettingsPanelTest {
         oscMode = "never", suspendPolicy = "auto", backActionsInverted = false, touchMode = "auto",
         touchAuto = "touchpad", fexPreset = "default", glassesPresent = false,
         secondScreenMode = SecondScreenMode.NONE, secondScreenDisplays = emptyList(), selectedSecondScreenDisplay = 1,
-        onHud = {}, onFrameGenPick = {}, onImportLossless = {}, onKeyboard = {}, onHardwareKeyboard = {},
+        onHud = {}, onFrameGenPick = {}, onKeyboard = {}, onHardwareKeyboard = {},
         onSteamMenu = null, onQam = null, onOsc = {}, onSuspendPolicy = {}, onBackActionsInverted = {},
         onTouch = {}, onFexPreset = {}, onSecondScreenMode = {}, onSecondScreenDisplay = {},
         onLaunchAndroidApp = { _, _ -> }, onBackground = {}, onShareLogs = {}, onStop = {}, onClose = {})
